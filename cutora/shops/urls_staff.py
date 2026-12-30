@@ -8,6 +8,7 @@ router.register(r"(?P<shop_id>[0-9a-f-]+)/members", views.StaffMemberViewSet, ba
 
 urlpatterns = [
     path("<uuid:shop_id>/", views.StaffShopView.as_view(), name="staff-shop-detail"),
+    path("<uuid:shop_id>/logo/", views.StaffShopLogoView.as_view(), name="staff-shop-logo"),
     path("<uuid:shop_id>/hours/", views.StaffShopHoursView.as_view(), name="staff-shop-hours"),
     path("<uuid:shop_id>/hours/<uuid:pk>/", views.StaffShopHoursUpdateView.as_view(), name="staff-shop-hours-detail"),
     path("<uuid:shop_id>/dashboard/", views.StaffDashboardView.as_view(), name="staff-dashboard"),

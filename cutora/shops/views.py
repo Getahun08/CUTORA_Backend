@@ -1,7 +1,16 @@
+import uuid
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files.storage import storages
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from cutora.audit.services import log_action
 
 from cutora.accounts.models import User
 from cutora.core.permissions import IsBarberOrShopAdmin, IsShopAdmin, IsSuperAdmin
@@ -57,6 +66,45 @@ class StaffShopView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return get_object_or_404(Shop, id=self.kwargs["shop_id"])
+
+
+class StaffShopLogoView(APIView):
+    """Upload or replace a shop's logo. Shop admins only.
+
+    Mirrors the catalog image upload: same size cap and allowed types. The
+    shop's own logo is theirs to change; the CUTORA logo is not.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsShopAdmin]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, shop_id=None):
+        shop = get_object_or_404(Shop, id=shop_id)
+        file = request.FILES.get("logo")
+        if not file:
+            return Response(
+                {"error": {"code": "missing_image", "message": "No image file provided.", "fields": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if file.size > settings.MAX_IMAGE_SIZE:
+            return Response(
+                {"error": {"code": "file_too_large", "message": "Logo must be under 8 MB.", "fields": {}}},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+        if file.content_type not in settings.ALLOWED_IMAGE_TYPES:
+            return Response(
+                {"error": {"code": "unsupported_type", "message": "Use a JPEG, PNG or WebP image.", "fields": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        storage = storages["default"]
+        key = f"shops/{shop.id}/logo/{uuid.uuid4().hex}{Path(file.name).suffix.lower()}"
+        storage.save(key, file)
+        shop.logo_key = key
+        shop.save(update_fields=["logo_key"])
+
+        log_action(request, "shop_logo_updated", metadata={"shop_id": str(shop.id)})
+        return Response({"logo_key": key, "logo_url": storage.url(key)})
 
 
 class StaffShopHoursView(generics.ListCreateAPIView):

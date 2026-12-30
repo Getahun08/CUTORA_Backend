@@ -113,13 +113,19 @@ ACCOUNT_EMAIL_VERIFICATION = "optional"
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 
+# Uploaded files need a URL as well as a location: without base_url,
+# storage.url() returned a bare "/platform/x.jpg" that nothing served, so
+# every uploaded image 404'd. config/urls.py serves MEDIA_URL while DEBUG.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 STORAGES["default"] = {
     "BACKEND": "django.core.files.storage.FileSystemStorage",
-    "OPTIONS": {"location": str(BASE_DIR / "media")},
+    "OPTIONS": {"location": str(MEDIA_ROOT), "base_url": MEDIA_URL},
 }
 STORAGES["private"] = {
     "BACKEND": "django.core.files.storage.FileSystemStorage",
-    "OPTIONS": {"location": str(BASE_DIR / "media" / "private")},
+    "OPTIONS": {"location": str(MEDIA_ROOT / "private")},
 }
 STORAGES["staticfiles"] = {
     "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",

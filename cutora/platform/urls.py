@@ -15,5 +15,6 @@ urlpatterns = [
     path("ai-config/", views.PlatformAIConfigView.as_view(), name="platform-ai-config"),
     path("audit-log/", views.PlatformAuditLogView.as_view(), name="platform-audit-log"),
     path("metrics/", views.PlatformMetricsView.as_view(), name="platform-metrics"),
+    path("branding/", views.PlatformBrandingView.as_view(), name="platform-branding"),
     path("", include(router.urls)),
 ]

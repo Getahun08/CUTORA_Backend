@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status, viewsets
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,6 +13,8 @@ from cutora.catalog.models import Category, Hairstyle
 from cutora.core.permissions import IsSuperAdmin
 from cutora.orders.models import StyleOrder
 from cutora.shops.models import Shop
+
+from .models import PlatformSetting
 
 from .serializers import (
     AIConfigSerializer,
@@ -121,3 +125,56 @@ class PlatformMetricsView(APIView):
             "total_reservations": Reservation.objects.count(),
         }
         return Response(data)
+
+
+class PlatformBrandingView(APIView):
+    """Platform-wide branding images.
+
+    GET is public: the landing page is unauthenticated and still needs the
+    hero image. PUT is restricted to a super admin.
+
+    The CUTORA logo is intentionally not settable here. It ships as an SVG
+    component so the product identity cannot be swapped out at runtime.
+    """
+
+    parser_classes = [MultiPartParser]
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated(), IsSuperAdmin()]
+
+    def get(self, request):
+        setting = PlatformSetting.objects.filter(key=PlatformSetting.LANDING_HERO).first()
+        url = None
+        if setting and setting.image:
+            url = request.build_absolute_uri(setting.image.url)
+        return Response({"landing_hero_image": url})
+
+    def put(self, request):
+        file = request.FILES.get("image")
+        if not file:
+            return Response(
+                {"error": {"code": "missing_image", "message": "No image file provided.", "fields": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if file.size > settings.MAX_IMAGE_SIZE:
+            return Response(
+                {"error": {"code": "file_too_large", "message": "Image must be under 8 MB.", "fields": {}}},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+        if file.content_type not in settings.ALLOWED_IMAGE_TYPES:
+            return Response(
+                {"error": {"code": "unsupported_type", "message": "Use a JPEG, PNG or WebP image.", "fields": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        setting, _ = PlatformSetting.objects.get_or_create(key=PlatformSetting.LANDING_HERO)
+        setting.image = file
+        setting.updated_by = request.user
+        setting.save()
+
+        log_action(request, "platform_branding_updated", metadata={"key": setting.key})
+        return Response(
+            {"landing_hero_image": request.build_absolute_uri(setting.image.url)}
+        )
