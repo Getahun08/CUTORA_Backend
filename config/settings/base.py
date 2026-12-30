@@ -53,6 +53,9 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    # Applies X_FRAME_OPTIONS. The setting was present but did nothing without
+    # this, leaving the API framable (security.W002).
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "cutora.core.middleware.RequestIDMiddleware",
     "axes.middleware.AxesMiddleware",
