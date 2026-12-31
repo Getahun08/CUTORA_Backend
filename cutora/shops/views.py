@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from cutora.audit.services import log_action
 
 from cutora.accounts.models import User
+from cutora.core.media import media_url
 from cutora.core.permissions import IsBarberOrShopAdmin, IsShopAdmin, IsSuperAdmin
 from cutora.core.views import ShopScopedViewSet
 
@@ -104,7 +105,7 @@ class StaffShopLogoView(APIView):
         shop.save(update_fields=["logo_key"])
 
         log_action(request, "shop_logo_updated", metadata={"shop_id": str(shop.id)})
-        return Response({"logo_key": key, "logo_url": storage.url(key)})
+        return Response({"logo_key": key, "logo_url": media_url(key)})
 
 
 class StaffShopHoursView(generics.ListCreateAPIView):

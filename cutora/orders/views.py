@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from cutora.catalog.models import Hairstyle, HairstyleImage
 from cutora.core.exceptions import InvalidStatusTransition
+from cutora.core.media import media_url
 from cutora.core.permissions import IsBarber, IsBarberOrShopAdmin, IsShopAdmin
 from cutora.shops.models import Shop, ShopMembership
 
@@ -45,7 +46,7 @@ class OrderCreateView(generics.CreateAPIView):
         primary_img = hairstyle.images.filter(is_primary=True).first()
         image_url = ""
         if primary_img:
-            image_url = f"{settings.PUBLIC_MEDIA_BASE_URL}/{primary_img.storage_key}"
+            image_url = media_url(primary_img.storage_key)
 
         style_snapshot = {
             "name": hairstyle.name,

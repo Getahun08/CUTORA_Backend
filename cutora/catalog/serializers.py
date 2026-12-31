@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from .models import Category, Favorite, Hairstyle, HairstyleImage
 
+from cutora.core.media import media_url
+
 
 class HairstyleImageSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
@@ -12,10 +14,7 @@ class HairstyleImageSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "url"]
 
     def get_url(self, obj):
-        from django.conf import settings
-        if obj.storage_key:
-            return f"{settings.PUBLIC_MEDIA_BASE_URL}/{obj.storage_key}"
-        return ""
+        return media_url(obj.storage_key)
 
 
 class CategorySerializer(serializers.ModelSerializer):

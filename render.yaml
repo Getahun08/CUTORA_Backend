@@ -1,23 +1,31 @@
-# Render blueprint for the CUTORA backend.
+# Render blueprint for the CUTORA backend — free tier.
 #
-# This repository IS the Django project -- commands run from the repo root.
-# The database is Neon (external), and the web client is deployed separately
-# on Vercel, so neither is defined here.
+# One web service, nothing else. The database is Neon (external) and the web
+# client is on Vercel, so neither is defined here.
 #
-# Secrets are marked `sync: false`: Render prompts for them on first deploy
-# and never stores them in git.
+# Deliberately omitted so the whole thing fits the free plan:
+#   - Redis: the API does not need it. Django's default LocMemCache backs
+#     /readyz, and Celery is only required by the background worker.
+#   - Celery worker: scheduled jobs (reminder emails, retention cleanup)
+#     will not run until one is added on a paid plan.
+#
+# Secrets use `sync: false`: Render prompts for them on first deploy and
+# never stores them in git.
 
 services:
-  # ── API ───────────────────────────────────────────────────────────────
   - type: web
     name: cutora-api
     runtime: python
+    plan: free
     region: frankfurt          # closest to the eu-central-1 Neon instance
-    plan: starter
     healthCheckPath: /healthz
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    preDeployCommand: python manage.py migrate --noinput
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --timeout 60
+    # Migrations run here because preDeployCommand is a paid-plan feature.
+    # Safe on a single free instance; move to preDeploy when scaling up.
+    buildCommand: >-
+      pip install -r requirements.txt &&
+      python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -31,11 +39,10 @@ services:
       - key: DATABASE_URL
         sync: false
 
-      # Comma-separated. Render's own hostname is added automatically by
-      # prod.py, so this is for custom domains.
+      # Set these to the Vercel URL once the frontend is deployed.
+      # ALLOWED_HOSTS takes bare hostnames; the other two need the scheme.
       - key: ALLOWED_HOSTS
         sync: false
-      # Must include the scheme, e.g. https://cutora.vercel.app
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: CORS_ALLOWED_ORIGINS
@@ -43,13 +50,15 @@ services:
       - key: FRONTEND_URL
         sync: false
 
-      # Email (verification + password reset). Either Resend or Gmail SMTP.
+      # Email. Without one of these, signup cannot complete in production,
+      # where ACCOUNT_EMAIL_VERIFICATION is mandatory.
       - key: RESEND_API_KEY
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
 
-      # Cloudflare R2 media storage.
+      # Cloudflare R2 for uploaded media. Until these are set, image uploads
+      # will fail in production; everything else works.
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -63,60 +72,5 @@ services:
       - key: PUBLIC_MEDIA_BASE_URL
         sync: false
 
-      - key: REDIS_URL
-        fromService:
-          name: cutora-redis
-          type: redis
-          property: connectionString
       - key: SENTRY_DSN
         sync: false
-
-  # ── Background worker (Celery + beat) ─────────────────────────────────
-  # Optional at first: the API runs without it, but scheduled jobs such as
-  # retention cleanup and reminder emails will not fire.
-  - type: worker
-    name: cutora-worker
-    runtime: python
-    region: frankfurt
-    plan: starter
-    buildCommand: pip install -r requirements.txt
-    startCommand: celery -A config.celery worker --beat --loglevel=info
-    envVars:
-      - key: DJANGO_SETTINGS_MODULE
-        value: config.settings.prod
-      - key: PYTHON_VERSION
-        value: "3.13.1"
-      - key: DJANGO_SECRET_KEY
-        fromService:
-          name: cutora-api
-          type: web
-          envVarKey: DJANGO_SECRET_KEY
-      - key: DATABASE_URL
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: DEFAULT_FROM_EMAIL
-        sync: false
-      - key: REDIS_URL
-        fromService:
-          name: cutora-redis
-          type: redis
-          property: connectionString
-
-  # ── Broker / cache ────────────────────────────────────────────────────
-  - type: redis
-    name: cutora-redis
-    region: frankfurt
-    plan: starter
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: []            # internal access only
-
-# The face-analysis service (services/face-analysis) is intentionally left
-# out: it needs mediapipe and a heavier plan. Add it once the AI flow is
-# wanted in production:
-#
-#   - type: pserv
-#     name: cutora-ai
-#     runtime: docker
-#     dockerfilePath: services/face-analysis/Dockerfile
-#     dockerContext: services/face-analysis

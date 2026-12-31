@@ -9,9 +9,13 @@ class HairstyleFilter(django_filters.FilterSet):
     maintenance = django_filters.ChoiceFilter(choices=Hairstyle.Maintenance.choices)
     hair_type = django_filters.CharFilter(method="filter_hair_type")
     q = django_filters.CharFilter(method="filter_search")
+    # The catalogue UI offers these by name; anything not listed here is
+    # rejected with a 400, which previously emptied the whole grid.
     sort = django_filters.OrderingFilter(
         fields=(
             ("created_at", "newest"),
+            ("name", "name"),
+            ("typical_minutes", "duration"),
         ),
     )
 

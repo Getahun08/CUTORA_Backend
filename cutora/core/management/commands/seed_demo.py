@@ -12,9 +12,12 @@ made yourself.
 
 import random
 from datetime import datetime, time, timedelta
+from pathlib import Path
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files import File
+from django.core.files.storage import storages
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -58,6 +61,24 @@ CUSTOMERS = [
 ]
 
 CATEGORIES = ["Fades", "Classic Cuts", "Textured", "Beard & Line-up"]
+
+# Each style gets its own photograph from seed_assets/, so the catalogue is
+# a visual grid rather than a list of names. The seed previously recorded a
+# storage_key for a file it never wrote, so every image 404'd.
+STYLE_PHOTOS = {
+    "Low Skin Fade": "low-skin-fade.jpg",
+    "Mid Drop Fade": "curly-fade.jpg",
+    "High Taper Fade": "high-taper.jpg",
+    "Classic Side Part": "side-part.jpg",
+    "Executive Crop": "executive-crop.jpg",
+    "Textured Quiff": "modern-quiff.jpg",
+    "Curly Top Taper": "textured-crop.jpg",
+    "Afro Shape-Up": "afro-shape.jpg",
+    "Buzz Cut": "classic-fade.jpg",
+    "Beard Sculpt & Line-up": "beard-sculpt.jpg",
+}
+
+SEED_ASSETS = Path(__file__).resolve().parents[2] / "seed_assets"
 
 STYLES = [
     # (name, category, length, maintenance, minutes, hair_types)
@@ -200,12 +221,25 @@ class Command(BaseCommand):
                     is_active=True,
                 ),
             )
-            HairstyleImage.objects.get_or_create(
+            photo = STYLE_PHOTOS.get(name)
+            storage_key = f"demo/styles/{slug}.jpg"
+            source = SEED_ASSETS / photo if photo else None
+
+            if source and source.exists():
+                storage = storages["default"]
+                # Overwrite so re-seeding refreshes the artwork.
+                if storage.exists(storage_key):
+                    storage.delete(storage_key)
+                with source.open("rb") as fh:
+                    storage.save(storage_key, File(fh))
+
+            HairstyleImage.objects.update_or_create(
                 hairstyle=style, is_primary=True,
                 defaults=dict(
-                    storage_key=f"demo/styles/{slug}.jpg",
-                    width=1200, height=1500,
-                    alt_text=name, sort_order=0,
+                    storage_key=storage_key,
+                    width=480, height=600,
+                    alt_text=f"{name} hairstyle",
+                    sort_order=0,
                 ),
             )
             styles.append(style)

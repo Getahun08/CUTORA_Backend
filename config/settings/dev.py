@@ -116,6 +116,12 @@ CELERY_TASK_EAGER_PROPAGATES = True
 # Uploaded files need a URL as well as a location: without base_url,
 # storage.url() returned a bare "/platform/x.jpg" that nothing served, so
 # every uploaded image 404'd. config/urls.py serves MEDIA_URL while DEBUG.
+# Absolute, because the SPA runs on another origin in development and a
+# root-relative media path would resolve against the frontend.
+PUBLIC_MEDIA_BASE_URL = os.environ.get(
+    "PUBLIC_MEDIA_BASE_URL", "http://localhost:8000/media"
+)
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

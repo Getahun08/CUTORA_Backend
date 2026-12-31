@@ -2,14 +2,22 @@ from rest_framework import serializers
 
 from .models import BarberProfile, Shop, ShopHours, ShopMembership
 
+from cutora.core.media import media_url
+
 
 class ShopPublicSerializer(serializers.ModelSerializer):
     hours = serializers.SerializerMethodField()
+    # The client reads shop.logo_url; only logo_key was ever sent, so every
+    # shop logo rendered as undefined.
+    logo_url = serializers.SerializerMethodField()
+
+    def get_logo_url(self, obj):
+        return media_url(obj.logo_key)
 
     class Meta:
         model = Shop
         fields = [
-            "id", "slug", "name", "description", "logo_key", "timezone",
+            "id", "slug", "name", "description", "logo_key", "logo_url", "timezone",
             "address", "phone", "email", "cancellation_cutoff_hours",
             "booking_buffer_min", "requires_booking_approval",
             "allows_barber_choice", "hours",
@@ -26,15 +34,20 @@ class ShopListSerializer(serializers.ModelSerializer):
 
 
 class ShopAdminSerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+
+    def get_logo_url(self, obj):
+        return media_url(obj.logo_key)
+
     class Meta:
         model = Shop
         fields = [
-            "id", "slug", "name", "description", "logo_key", "status",
+            "id", "slug", "name", "description", "logo_key", "logo_url", "status",
             "timezone", "address", "phone", "email",
             "cancellation_cutoff_hours", "booking_buffer_min",
             "requires_booking_approval", "allows_barber_choice",
         ]
-        read_only_fields = ["id", "slug", "status"]
+        read_only_fields = ["id", "slug", "status", "logo_url"]
 
 
 class ShopHoursSerializer(serializers.ModelSerializer):
